@@ -4,12 +4,13 @@ plugins {
 }
 
 android {
-    compileSdk 32
+    compileSdk 34
+    namespace 'com.boltive.integration'
 
     defaultConfig {
         applicationId "com.boltive.integration"
-        minSdk 21
-        targetSdk 32
+        minSdk 23
+        targetSdk 34
         versionCode 1
         versionName "1.0"
 
@@ -23,11 +24,11 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
     kotlinOptions {
-        jvmTarget = '1.8'
+        jvmTarget = '17'
     }
     buildFeatures {
         dataBinding = true
@@ -35,6 +36,9 @@ android {
 }
 
 dependencies {
+    // Boltive
+    implementation 'com.boltive:boltive-sdk:1.4.19'
+
     // Base
     implementation 'androidx.core:core-ktx:1.7.0'
     implementation 'androidx.appcompat:appcompat:1.5.0'
@@ -42,12 +46,9 @@ dependencies {
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
 
     // GAM
-    implementation 'com.google.android.gms:play-services-ads:21.1.0'
+    implementation 'com.google.android.gms:play-services-ads:25.1.0'
 
     // Applovin MAX
     implementation "com.applovin:applovin-sdk:11.3.2"
-    implementation "com.google.android.gms:play-services-ads-identifier:18.0.1" // For Applovin Max
-
-    // Boltive
-    implementation 'com.boltive:boltive-sdk:1.3.19'
+    implementation "com.google.android.gms:play-services-ads-identifier:18.3.0" // For Applovin Max
 }

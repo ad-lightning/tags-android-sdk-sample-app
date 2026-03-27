@@ -1,6 +1,10 @@
 Releases
 ========
 
+1.4
+---
+Support NextGen SDK response info data. 
+
 1.3
 ---
 Ad attribution improvements for GAM.

@@ -6,9 +6,9 @@ Boltive Android SDK is a native Android library for intercepting malicious ad cr
 
 - SDK currently supports banner and interstitial ad formats.
 
-- SDK has been explicitly tested against GAM, AdMob, AppLovin MAX, however the SDK is not limited to these integration scenarios, please see [this section](https://github.com/ad-lightning/android-sdk-sample-app#other-ad-networks-and-sdks)
+- SDK has been explicitly tested against GAM, AdMob, NextGen, AppLovin MAX, however the SDK is not limited to these integration scenarios, please see [this section](https://github.com/ad-lightning/android-sdk-sample-app#other-ad-networks-and-sdks)
 
-- The current SDK version is 1.3. See [release notes](CHANGELOG.md).
+- The current SDK version is 1.4. See [release notes](CHANGELOG.md).
 
 ## Integration
 
@@ -25,16 +25,16 @@ repositories {
 2. Add Boltive dependency
 ```
 dependencies {
-    implementation "com.boltive:boltive-sdk:1.3.19"
+    implementation "com.boltive:boltive-sdk:1.4.19"
 }
 ```
 
 ### Manual downloading AAR
 
-1. Download the [SDK zip archive](http://d29z9h4vafd34g.cloudfront.net/android/boltive-android-sdk-1.3.19.zip) and unzip it: 
+1. Download the [SDK zip archive](http://d29z9h4vafd34g.cloudfront.net/android/boltive-android-sdk-1.4.19.zip) and unzip it: 
 ```
-curl -OL http://d29z9h4vafd34g.cloudfront.net/android/boltive-android-sdk-1.3.19.zip
-unzip boltive-android-sdk-1.3.19.zip
+curl -OL http://d29z9h4vafd34g.cloudfront.net/android/boltive-android-sdk-1.4.19.zip
+unzip boltive-android-sdk-1.4.19.zip
 ```
 2. Create `libs` directory inside your `app` module. 
 3. Copy `boltive-android-sdk.aar` library from archive into `libs`.
@@ -48,7 +48,7 @@ unzip boltive-android-sdk-1.3.19.zip
 
 ## User Guide
 
-### GAM Banners
+### Capturing
 
 To connect Boltive SDK with the GAM banner you should call `BoltiveMonitor.capture()` static method
 within the `AdListener`'s `onAdLoaded()` method, passing it an ad banner, clientId
@@ -56,11 +56,13 @@ and `BoltiveListener` instance as parameters.  `BoltiveListener` is called in th
 when `BoltiveMonitor` detects an ad that is supposed to be blocked.
 
 **Note**: `BoltiveMonitor` blocker will prevent the malicious ad creative from rendering - so the ad would become blank, 
-however it will not automatically remove the native banner view from the screen (so worst case the user will see a blank ad).  
+however it will not automatically remove the native banner view from the screen (so worst case the user will see a blank ad).  
 It will send a signal to the app native code (via the callback mechanism).   
 **Then it is the responsibility of the app developer to take the appropriate action in the callback function**: f.e. reload and refresh the
 banner, render a different ad unit, remove the banner altogether etc. The most common action to
 take would be to call the native method that would reload the banner.
+
+### GAM Banners
 
 Create Boltive monitor instance.
 
@@ -144,6 +146,92 @@ Add `captureInterstitial` call before calling `interstitial.show`.  Also make su
 ```
 
 You should pass more information about your app using [BoltiveTagDetails](#tag-details) object inside AdViewConfiguration's constructor. Don't forget to pass InterstitialAd parameter to `BoltiveMonitor.captureInterstitial`.
+
+**Note:** When Boltive SDK detects an offensive interstitial - it automatically blocks and dismisses it (contrary to the behavior for banners, where it is a developer responsibility), providing you with a callback (you implement it as an anonymous function passed to `BoltiveMonitor.captureInterstitial`) where you can reload the interstitial and/or perform any other side effects as necessary.
+
+
+### NextGen Banners
+
+Create Boltive monitor instance.
+
+```kotlin
+    private val monitor = BoltiveMonitor(BoltiveConfiguration("<your client id>"))
+```
+
+Add `capture` call inside AdLoadCallback's `onAdLoaded` with listener.
+You should pass more information about your app using [BoltiveTagDetails](#tag-details) object inside AdViewConfiguration's constructor.
+
+```kotlin
+    nextGenAdView.loadAd(adRequest, object : AdLoadCallback<BannerAd> {
+        override fun onAdLoaded(ad: BannerAd) {
+            runOnUiThread {
+                val adViewConfiguration = AdViewConfiguration(
+                    "<banner width>", "<banner height>", BoltiveTagDetails("<your ad unit id>")
+                )
+                boltiveMonitor.capture(nextGenAdView, adViewConfiguration) {
+                    nextGenAdView.loadAd(adRequest, listener) // reload ad
+                }
+            }
+        }
+    })
+```
+
+Add `terminate` call when ad view destroyed or inside `onDestroy` of Activity (or Fragment).
+
+```kotlin
+    override fun onDestroy() {
+        boltiveMonitor.terminate()
+    }
+```
+
+#### Example removing banner from the view tree
+
+If you don't want to show an ad unit after the ad has been blocked within it, you can remove the ad view from
+the view tree:
+
+```kotlin
+    boltiveMonitor.capture(nextGenAdView, adViewConfiguration) {
+        val parent: ViewParent? = nextGenAdView.getParent()
+        if (parent is ViewGroup) {
+            parent.removeView(nextGenAdView)
+        }
+    }
+```
+
+### GAM Interstitial
+
+Add `captureInterstitial` call before calling `interstitial.show`.  Also make sure you call `BoltiveMonitor.stopCapturingInterstitial` inside interstitial's `FullScreenContentCallback.onAdDismissedFullScreenContent`, see example below:
+
+```kotlin
+    InterstitialAd.load(
+        AdRequest.Builder("<your ad unit id>").build(),
+        object : AdLoadCallback<InterstitialAd> {
+            override fun onAdLoaded(ad: InterstitialAd) {
+                runOnUiThread {
+                    ad.adEventCallback = object : InterstitialAdEventCallback {
+                        override fun onAdDismissedFullScreenContent() {
+                            boltiveMonitor.stopCapturingInterstitial()
+                        }
+                    }
+    
+                    val viewConfiguration = AdViewConfiguration("<banner width>", "<banner height>", BoltiveTagDetails("<your ad unit id>"))
+                    boltiveMonitor.captureInterstitial(application, viewConfiguration, ad) {
+                        Log.w(TAG, "Interstitial blocked")
+                    }
+                    interstitialAd?.show(this@InterstitialActivity)
+                }
+            }
+    
+            override fun onAdFailedToLoad(error: LoadAdError) {
+                boltiveMonitor.stopCapturingInterstitial()
+            }
+        }
+    )
+```
+
+You should pass more information about your app using [BoltiveTagDetails](#tag-details) object inside AdViewConfiguration's constructor. 
+
+Don't forget to pass InterstitialAd parameter to `BoltiveMonitor.captureInterstitial`.
 
 **Note:** When Boltive SDK detects an offensive interstitial - it automatically blocks and dismisses it (contrary to the behavior for banners, where it is a developer responsibility), providing you with a callback (you implement it as an anonymous function passed to `BoltiveMonitor.captureInterstitial`) where you can reload the interstitial and/or perform any other side effects as necessary.
 
